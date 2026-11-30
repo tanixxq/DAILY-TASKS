@@ -1,65 +1,45 @@
+require('dotenv').config();
 
-require("dotenv").config();
-
-const express = require("express");
-const bcrypt = require("bcryptjs");
-const { randomUUID } = require("crypto");
-const authRoutes = require("./routes/authRoutes");
-const { users } = require("./controllers/authController");
-const libraryRoutes = require("./routes/libraryRoutes");
+const express = require('express');
+const pool = require('./db/pool');
+const recipeRoutes = require('./routes/recipeRoutes');
+const groceryRoutes = require('./routes/groceryRoutes');
 
 const app = express();
 
 app.use(express.json());
 
-app.get("/", (req, res) => {
-  res.json({ message: "Library Lending API is running" });
-});
-
-app.use("/api/auth", authRoutes);
-app.use("/api/library", libraryRoutes);
-
-const seedLibrarian = async () => {
-  const email = process.env.LIBRARIAN_EMAIL?.trim().toLowerCase();
-  const password = process.env.LIBRARIAN_PASSWORD;
-
-  if (!email || !password) {
-    throw new Error("Librarian credentials are missing from .env");
-  }
-
-  if (password.length < 12) {
-    throw new Error("Demo librarian password must be at least 12 characters");
-  }
-
-  const existing = users.find((user) => user.email === email);
-
-  if (!existing) {
-    users.push({
-      id: randomUUID(),
-      name: "Demo Librarian",
-      email,
-      password: await bcrypt.hash(password, 10),
-      role: "librarian",
+app.get('/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.status(200).json({
+      status: 'healthy',
+      database: 'connected',
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'unhealthy',
+      database: 'disconnected',
     });
   }
-};
-
-const startServer = async () => {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    throw new Error("JWT_SECRET must contain at least 32 characters");
-  }
-
-  await seedLibrarian();
-
-  const port = process.env.PORT || 5050;
-
-  app.listen(port, () => {
-    console.log(`Library Lending API running on port ${port}`);
-    console.log("Demo librarian account ready");
-  });
-};
-
-startServer().catch((error) => {
-  console.error("Server startup failed:", error.message);
-  process.exit(1);
 });
+
+app.use('/api/recipes', recipeRoutes);
+app.use('/api/grocery-list', groceryRoutes);
+
+const PORT = process.env.PORT || 5050;
+
+const server = app.listen(PORT, () => {
+  console.log(`Recipe Planner API running on port ${PORT}`);
+});
+
+async function shutdown() {
+  console.log('Shutting down Recipe Planner API...');
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

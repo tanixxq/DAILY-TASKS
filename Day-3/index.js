@@ -1,23 +1,28 @@
 
-const mongoose = require("mongoose");
-require("dotenv").config();
+const express = require("express");
+const requestLogger = require("./middleware/requestLogger");
+const gardeningRoutes = require("./routes/gardeningRoutes");
+const errorHandler = require("./middleware/errorHandler");
 
-const ParkingSlot = require("./models/ParkingSlot");
-const Reservation = require("./models/Reservation");
+const app = express();
+const PORT = 5050;
 
-const connectDB = async () => {
-    try {
-        await mongoose.connect(process.env.MONGODB_URI);
+app.use(express.json());
+app.use(requestLogger);
 
-        console.log("MongoDB connected successfully!");
+// API routes
+app.use("/api/gardening", gardeningRoutes);
 
-        console.log("ParkingSlot model loaded:", ParkingSlot.modelName);
-        console.log("Reservation model loaded:", Reservation.modelName);
+// Health-check route
+app.get("/", (req, res) => {
+    res.status(200).json({
+        message: "GardenCast API is running 🌱"
+    });
+});
 
-    } catch (error) {
-        console.error("MongoDB connection failed:", error.message);
-        process.exit(1);
-    }
-};
+// Centralized error handler MUST be last
+app.use(errorHandler);
 
-connectDB();
+app.listen(PORT, () => {
+    console.log(`GardenCast server running on port ${PORT}`);
+});

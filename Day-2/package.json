@@ -1,17 +1,19 @@
+
 {
-  "name": "day-2",
+  "name": "day-3",
   "version": "1.0.0",
-  "description": "",
+  "description": "Smart Parking Service - MongoDB Schema Design",
   "main": "index.js",
   "scripts": {
-  "start": "node src/server.js",
-  "dev": "node --watch src/server.js"
+  "start": "node index.js",
+  "dev": "node --watch index.js",
+  "test": "node test.js"
 },
-  "keywords": [],
+  "keywords": ["mongodb", "mongoose", "smart-parking"],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "dotenv": "^18.0.10",
-    "express": "^5.3.0"
+    "mongoose": "^9.13.1"
   }
 }
