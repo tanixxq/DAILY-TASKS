@@ -1,112 +1,61 @@
-# GardenCast – Weather-Aware Gardening API
+# FleetCare — Fleet Maintenance Tracker
 
-## Overview
-
-GardenCast is a lightweight Express.js API that provides gardening recommendations based on weather conditions and plant information.
-
-It accepts weather data such as city, temperature, humidity, and expected rainfall, then generates simple recommendations to help users make better watering and plant-care decisions.
+A small React dashboard for monitoring vehicle health, upcoming service dates, and maintenance history.
 
 ## Features
 
-- Custom request ID middleware to uniquely identify incoming requests.
-- Request logging with HTTP method, URL, status code, and response duration.
-- Input validation for all required weather and plant fields.
-- Centralized error handling with consistent JSON responses.
-- Rule-based gardening recommendations.
-- Automated tests using Node.js's built-in test runner.
+- Displays fleet vehicles with registration numbers and health status.
+- Automatically calculates service status: Scheduled, Due Soon, or Overdue.
+- Displays maintenance records for the selected vehicle.
+- Demonstrates loading, empty, and error UI states.
+- Includes interactive controls to test dashboard states.
 
-## Tech Stack
+## Component Structure
 
-- Node.js
-- Express.js
-- Node.js built-in test runner (`node:test`)
-- Fetch API
+| Component | Responsibility |
+|---|---|
+| `App.jsx` | Owns application state and coordinates the dashboard |
+| `VehicleCard.jsx` | Displays individual vehicle information |
+| `ServiceBadge.jsx` | Calculates and displays service status |
+| `MaintenanceList.jsx` | Displays maintenance history |
 
-## Project Structure
+## State Ownership
 
-```text
-Day-4/
-├── middleware/
-│   ├── errorHandler.js
-│   └── requestLogger.js
-├── routes/
-│   └── gardeningRoutes.js
-├── utils/
-│   └── recommendations.js
-├── validators/
-│   └── gardenValidator.js
-├── tests/
-│   └── gardening.test.js
-├── index.js
-├── package.json
-└── README.md
-```
+Application-level state is maintained in `App.jsx` using React's `useState`.
 
-## API Endpoint
+- `vehicles`: fleet data.
+- `selectedVehicle`: currently selected vehicle.
+- `loading`: loading indicator visibility.
+- `error`: error state visibility.
 
-**POST** `/api/gardening/recommendations`
+Child components receive data and callbacks through props. This keeps state centralized and components reusable.
 
-### Sample Request
+## UI States
 
-```json
-{
-  "city": "Jaipur",
-  "temperature": 36,
-  "humidity": 25,
-  "rainExpected": false,
-  "plant": "Tomato"
-}
-```
+- **Loading:** Displays a loading message while data loading is simulated.
+- **Empty:** Displays a message when the fleet contains no vehicles.
+- **Error:** Displays an error message with a retry/reset action.
 
-### Successful Response
+## Edge Cases Demonstrated
 
-Returns a JSON response containing the city, weather information, plant, and generated gardening recommendations.
+1. **Overdue service:** The Hyundai Creta has a service date of November 20, 2026. The dashboard correctly identifies it as overdue on November 28, 2026.
+2. **Empty maintenance history:** The Tata Nexon has no maintenance records, so the component displays an appropriate empty-state message.
+3. **No vehicle selected:** The maintenance component prompts the user to select a vehicle.
 
-### Validation Rules
+## Data and Limitations
 
-- `city`: Required, non-empty string.
-- `temperature`: Number between -20 and 60.
-- `humidity`: Number between 0 and 100.
-- `rainExpected`: Boolean.
-- `plant`: Required, non-empty string.
+Vehicle data is stored locally in `src/data/vehicles.js`. Loading and error states are simulated for demonstration. No backend or external API is currently connected.
 
-Invalid input returns HTTP `400 Bad Request` with a list of validation errors.
-
-## Running the Project
-
-Install dependencies:
+## Run Locally
 
 ```bash
 npm install
+npm run dev
 ```
 
-Start the server:
+## Tech Stack
 
-```bash
-npm start
-```
-
-The server runs on port `5050`.
-
-Run automated tests:
-
-```bash
-npm test
-```
-
-## Design Decisions and Trade-offs
-
-This prototype uses user-provided weather data rather than integrating a live weather API.
-
-This keeps the implementation lightweight, avoids external API dependencies and credentials, and makes the recommendation logic deterministic and easy to test.
-
-The recommendation engine uses simple rule-based heuristics. These recommendations demonstrate the API workflow but are not a substitute for detailed, location-specific agricultural advice.
-
-## Test Results
-
-Automated tests verify:
-
-1. Valid weather data returns gardening recommendations with HTTP `200`.
-2. Invalid weather data returns validation errors with HTTP `400`.
-
-Both tests passed during development using `npm test`.
+- React
+- JavaScript
+- Vite
+- CSS

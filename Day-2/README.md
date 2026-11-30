@@ -1,255 +1,201 @@
-# Secure Notes API
+# Day 3 – MongoDB Schema Design & Indexes
 
-A REST API built using Node.js and Express.js for managing private notes with encryption and user-based access control.
+## Smart Parking Service
 
-## Overview
+### Overview
 
-The Secure Notes API allows users to create, retrieve, and delete private notes. It demonstrates REST API design, input validation, encryption concepts, and basic access control.
+This project implements MongoDB schemas for a Smart Parking Service using Node.js and Mongoose.
 
-Note content is encrypted before being stored using Node.js's built-in cryptography module.
+The system manages parking slot availability and reservations while validating booking information and identifying overlapping reservations.
 
-## Technology Stack
-
-- Node.js
-- Express.js
-- dotenv
-- Node.js Crypto module
-- Postman
-- Git and GitHub
-
-## Project Structure
+## 1. Project Structure
 
 ```text
-Day-2/
-├── src/
-│   ├── server.js
-│   ├── routes/
-│   │   └── noteRoutes.js
-│   ├── controllers/
-│   │   └── noteController.js
-│   └── utils/
-│       └── encryption.js
-├── screenshots/
+Day-3/
+├── models/
+│   ├── ParkingSlot.js
+│   └── Reservation.js
 ├── .env
-├── .env.example
-├── .gitignore
+├── index.js
+├── test.js
 ├── package.json
+├── package-lock.json
 └── README.md
 ```
 
-## API Endpoints
+## 2. Database Entities
 
-Base URL: `http://localhost:5050`
+### ParkingSlot
 
-| Method | Endpoint | Description |
+Represents an individual parking space.
+
+| Field | Type | Validation |
 |---|---|---|
-| POST | `/api/notes` | Create a new note |
-| GET | `/api/notes` | Retrieve all user's notes |
-| GET | `/api/notes/:id` | Retrieve a specific note |
-| DELETE | `/api/notes/:id` | Delete a specific note |
+| slotNumber | String | Required |
+| location | String | Required |
+| vehicleType | String | car, bike, truck |
+| status | String | available, occupied, maintenance |
 
-### 1. Create a Note
+### Reservation
 
-**POST** `/api/notes`
+Represents a user's booking of a parking space.
 
-Request body:
+| Field | Type | Validation |
+|---|---|---|
+| slotId | ObjectId | Required, references ParkingSlot |
+| userId | String | Required |
+| startTime | Date | Required |
+| endTime | Date | Required, must be after startTime |
+| status | String | pending, confirmed, cancelled, completed |
 
-```json
+Both schemas use Mongoose timestamps to automatically maintain `createdAt` and `updatedAt`.
+
+## 3. Relationship Strategy
+
+The system uses a **one-to-many relationship** between ParkingSlot and Reservation.
+
+- One parking slot can have multiple reservations over time.
+- Each reservation belongs to exactly one parking slot.
+- The relationship is maintained through an ObjectId reference (`slotId`) in the Reservation collection.
+
+Separate collections were chosen instead of embedding reservations inside parking slots because reservations can grow over time and need independent querying and management.
+
+## 4. Indexing Strategy
+
+Two compound indexes have been implemented.
+
+### Index 1 – ParkingSlot
+
+```javascript
 {
-  "title": "My First Note",
-  "content": "This is my secret information"
+    location: 1,
+    vehicleType: 1,
+    status: 1
 }
 ```
 
-Required header:
+**Purpose:** Improves queries that search for available parking spaces based on location, vehicle type, and status.
 
-`x-user-id: user1`
+**Example query:**
 
-Success response: `201 Created`
+```javascript
+ParkingSlot.find({
+    location: "Ground Floor",
+    vehicleType: "car",
+    status: "available"
+});
+```
 
-### 2. Retrieve All Notes
+**Trade-off:** Requires additional storage and increases write overhead when indexed fields are modified.
 
-**GET** `/api/notes`
+### Index 2 – Reservation
 
-Required header:
-
-`x-user-id: user1`
-
-Success response: `200 OK`
-
-Returns only notes belonging to the requesting user.
-
-### 3. Retrieve a Specific Note
-
-**GET** `/api/notes/:id`
-
-Required header:
-
-`x-user-id: user1`
-
-Success response: `200 OK`
-
-Returns the requested note if it belongs to the requesting user.
-
-### 4. Delete a Note
-
-**DELETE** `/api/notes/:id`
-
-Required header:
-
-`x-user-id: user1`
-
-Success response: `200 OK`
-
-Deletes the requested note if it belongs to the requesting user.
-
-## HTTP Status Codes
-
-| Status | Meaning |
-|---|---|
-| 200 | Request successful |
-| 201 | Note created successfully |
-| 400 | Invalid or missing input |
-| 401 | User authentication information missing |
-| 404 | Note not found or not accessible |
-| 500 | Internal server error |
-
-### Example Error Response
-
-```json
+```javascript
 {
-  "success": false,
-  "message": "Title and content are required"
+    slotId: 1,
+    status: 1,
+    startTime: 1,
+    endTime: 1
 }
 ```
 
-## Security Implementation
+**Purpose:** Helps identify existing reservations for a particular parking slot and narrow down potential time conflicts.
 
-### Encryption
+**Example query:**
 
-Note content is encrypted using AES-256-GCM through Node.js's built-in `crypto` module.
+```javascript
+Reservation.findOne({
+    slotId: requestedSlotId,
+    status: { $in: ["pending", "confirmed"] },
+    startTime: { $lt: requestedEndTime },
+    endTime: { $gt: requestedStartTime }
+});
+```
 
-The implementation uses:
+**Trade-off:** Requires additional storage and index maintenance during inserts and updates. The end-time condition may still require filtering after the index scan.
 
-- A 256-bit secret key.
-- A randomly generated 12-byte initialization vector (IV) for every encryption operation.
-- An authentication tag to verify data integrity.
+## 5. Reservation Conflict Handling
 
-Encrypted content is decrypted only when returning notes to their owners.
+The system checks for overlapping reservations using the following conditions:
 
-### Access Control
+- Existing reservation start time must be before the requested end time.
+- Existing reservation end time must be after the requested start time.
 
-Each note is associated with a user ID.
+Both conditions must be satisfied for a conflict to exist.
 
-The API checks ownership before allowing a user to retrieve or delete a note.
+Schema validation also ensures that the reservation's end time is later than its start time.
 
-For this assignment, the user ID is supplied through the `x-user-id` request header to demonstrate access-control logic.
+**Concurrency consideration:** The conflict query alone does not prevent simultaneous booking requests from passing the check. A production implementation would require additional concurrency protection, such as transaction-based serialization or a reservation-locking strategy.
 
-**Note:** This is simulated authentication, not production-grade authentication. A production application should use verified JWT tokens or secure sessions.
-
-## Input Validation
-
-The API validates incoming note data:
-
-- Title must be a non-empty string.
-- Content must be a non-empty string.
-- Missing user identification is rejected.
-- Users cannot access notes belonging to other users.
-
-## Design Decisions and Trade-offs
-
-1. **AES-256-GCM encryption:** Provides confidentiality and integrity verification. Encryption and decryption require secure management of the same secret key.
-
-2. **In-memory storage:** Keeps the implementation simple and focused on REST API design. However, notes are lost whenever the server restarts. A production application would use persistent database storage.
-
-3. **User ID header:** Demonstrates ownership checks without implementing a complete authentication system. However, clients can spoof this header, so it must be replaced with verified authentication in production.
-
-4. **404 for inaccessible notes:** Prevents the API from revealing whether a note exists but belongs to another user.
-
-5. **No encryption key in source code:** The secret key is stored in environment variables to avoid exposing sensitive configuration in the repository.
-
-## Setup Instructions
+## 6. Setup Instructions
 
 ### Prerequisites
 
 - Node.js
-- npm
-- Postman (for API testing)
+- MongoDB Atlas account
+- MongoDB connection string
 
 ### Installation
-
-Clone the repository:
-
-```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-```
-
-Navigate to the Day-2 directory:
-
-```bash
-cd secure-notes-api/Day-2
-```
-
-Install dependencies:
 
 ```bash
 npm install
 ```
 
-Create a `.env` file using `.env.example` as a reference.
+### Environment Configuration
 
-Generate a secure encryption key:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Add the generated key to `.env`:
+Create a `.env` file in the project root:
 
 ```env
-PORT=5050
-ENCRYPTION_KEY=your_generated_64_character_hex_key
+MONGODB_URI=your_mongodb_connection_string
 ```
 
-### Run the Application
+### Run the application
 
 ```bash
-npm run dev
+npm start
 ```
 
-The server will run at:
+### Run validation and database tests
 
-`http://localhost:5050`
+```bash
+npm test
+```
 
-Health check:
+The test script verifies:
+- Successful MongoDB connection.
+- ParkingSlot creation.
+- Invalid ParkingSlot rejection.
+- Reservation creation.
+- Invalid reservation date rejection.
+- Reservation conflict detection.
+- Index creation and verification.
 
-`GET http://localhost:5050/`
+## 7. Testing Results
 
-## API Testing
+The implementation was tested successfully against MongoDB Atlas.
 
-All four endpoints were tested using Postman.
+| Test | Result |
+|---|---|
+| MongoDB connection | Passed |
+| Valid parking slot creation | Passed |
+| Invalid parking slot validation | Passed |
+| Valid reservation creation | Passed |
+| Invalid reservation validation | Passed |
+| Reservation conflict detection | Passed |
+| ParkingSlot index verification | Passed |
+| Reservation index verification | Passed |
 
-Additional security and validation tests included:
+The created documents and indexes were also verified using MongoDB Compass.
 
-- Creating a note successfully.
-- Retrieving all notes.
-- Retrieving a note by ID.
-- Deleting a note.
-- Preventing access from another user.
-- Rejecting empty title and content.
-- Rejecting requests without user identification.
+## 8. Design Decisions Summary
 
-Screenshots of the API testing results are available in the `screenshots/` directory.
+- Used separate collections for parking slots and reservations.
+- Used ObjectId references to establish relationships.
+- Implemented Mongoose schema validation and timestamps.
+- Added two compound indexes for common parking and reservation queries.
+- Used overlap detection to identify reservation conflicts.
+- Documented the concurrency limitation of application-level conflict checks.
 
-## Limitations
+---
 
-- Notes are stored in memory and are not persistent.
-- Authentication is simulated through a request header.
-- A production deployment would require a persistent database, verified authentication, HTTPS, and secure encryption-key management.
-
-## Author
-
-**Tanishq Singhal**
-
-Day 2 – REST API Design  
-Secure Notes App Assignment
+**Technologies:** Node.js, MongoDB Atlas, Mongoose, dotenv.

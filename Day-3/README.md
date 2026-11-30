@@ -1,201 +1,112 @@
-# Day 3 – MongoDB Schema Design & Indexes
+# GardenCast – Weather-Aware Gardening API
 
-## Smart Parking Service
+## Overview
 
-### Overview
+GardenCast is a lightweight Express.js API that provides gardening recommendations based on weather conditions and plant information.
 
-This project implements MongoDB schemas for a Smart Parking Service using Node.js and Mongoose.
+It accepts weather data such as city, temperature, humidity, and expected rainfall, then generates simple recommendations to help users make better watering and plant-care decisions.
 
-The system manages parking slot availability and reservations while validating booking information and identifying overlapping reservations.
+## Features
 
-## 1. Project Structure
+- Custom request ID middleware to uniquely identify incoming requests.
+- Request logging with HTTP method, URL, status code, and response duration.
+- Input validation for all required weather and plant fields.
+- Centralized error handling with consistent JSON responses.
+- Rule-based gardening recommendations.
+- Automated tests using Node.js's built-in test runner.
+
+## Tech Stack
+
+- Node.js
+- Express.js
+- Node.js built-in test runner (`node:test`)
+- Fetch API
+
+## Project Structure
 
 ```text
-Day-3/
-├── models/
-│   ├── ParkingSlot.js
-│   └── Reservation.js
-├── .env
+Day-4/
+├── middleware/
+│   ├── errorHandler.js
+│   └── requestLogger.js
+├── routes/
+│   └── gardeningRoutes.js
+├── utils/
+│   └── recommendations.js
+├── validators/
+│   └── gardenValidator.js
+├── tests/
+│   └── gardening.test.js
 ├── index.js
-├── test.js
 ├── package.json
-├── package-lock.json
 └── README.md
 ```
 
-## 2. Database Entities
+## API Endpoint
 
-### ParkingSlot
+**POST** `/api/gardening/recommendations`
 
-Represents an individual parking space.
+### Sample Request
 
-| Field | Type | Validation |
-|---|---|---|
-| slotNumber | String | Required |
-| location | String | Required |
-| vehicleType | String | car, bike, truck |
-| status | String | available, occupied, maintenance |
-
-### Reservation
-
-Represents a user's booking of a parking space.
-
-| Field | Type | Validation |
-|---|---|---|
-| slotId | ObjectId | Required, references ParkingSlot |
-| userId | String | Required |
-| startTime | Date | Required |
-| endTime | Date | Required, must be after startTime |
-| status | String | pending, confirmed, cancelled, completed |
-
-Both schemas use Mongoose timestamps to automatically maintain `createdAt` and `updatedAt`.
-
-## 3. Relationship Strategy
-
-The system uses a **one-to-many relationship** between ParkingSlot and Reservation.
-
-- One parking slot can have multiple reservations over time.
-- Each reservation belongs to exactly one parking slot.
-- The relationship is maintained through an ObjectId reference (`slotId`) in the Reservation collection.
-
-Separate collections were chosen instead of embedding reservations inside parking slots because reservations can grow over time and need independent querying and management.
-
-## 4. Indexing Strategy
-
-Two compound indexes have been implemented.
-
-### Index 1 – ParkingSlot
-
-```javascript
+```json
 {
-    location: 1,
-    vehicleType: 1,
-    status: 1
+  "city": "Jaipur",
+  "temperature": 36,
+  "humidity": 25,
+  "rainExpected": false,
+  "plant": "Tomato"
 }
 ```
 
-**Purpose:** Improves queries that search for available parking spaces based on location, vehicle type, and status.
+### Successful Response
 
-**Example query:**
+Returns a JSON response containing the city, weather information, plant, and generated gardening recommendations.
 
-```javascript
-ParkingSlot.find({
-    location: "Ground Floor",
-    vehicleType: "car",
-    status: "available"
-});
-```
+### Validation Rules
 
-**Trade-off:** Requires additional storage and increases write overhead when indexed fields are modified.
+- `city`: Required, non-empty string.
+- `temperature`: Number between -20 and 60.
+- `humidity`: Number between 0 and 100.
+- `rainExpected`: Boolean.
+- `plant`: Required, non-empty string.
 
-### Index 2 – Reservation
+Invalid input returns HTTP `400 Bad Request` with a list of validation errors.
 
-```javascript
-{
-    slotId: 1,
-    status: 1,
-    startTime: 1,
-    endTime: 1
-}
-```
+## Running the Project
 
-**Purpose:** Helps identify existing reservations for a particular parking slot and narrow down potential time conflicts.
-
-**Example query:**
-
-```javascript
-Reservation.findOne({
-    slotId: requestedSlotId,
-    status: { $in: ["pending", "confirmed"] },
-    startTime: { $lt: requestedEndTime },
-    endTime: { $gt: requestedStartTime }
-});
-```
-
-**Trade-off:** Requires additional storage and index maintenance during inserts and updates. The end-time condition may still require filtering after the index scan.
-
-## 5. Reservation Conflict Handling
-
-The system checks for overlapping reservations using the following conditions:
-
-- Existing reservation start time must be before the requested end time.
-- Existing reservation end time must be after the requested start time.
-
-Both conditions must be satisfied for a conflict to exist.
-
-Schema validation also ensures that the reservation's end time is later than its start time.
-
-**Concurrency consideration:** The conflict query alone does not prevent simultaneous booking requests from passing the check. A production implementation would require additional concurrency protection, such as transaction-based serialization or a reservation-locking strategy.
-
-## 6. Setup Instructions
-
-### Prerequisites
-
-- Node.js
-- MongoDB Atlas account
-- MongoDB connection string
-
-### Installation
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-### Environment Configuration
-
-Create a `.env` file in the project root:
-
-```env
-MONGODB_URI=your_mongodb_connection_string
-```
-
-### Run the application
+Start the server:
 
 ```bash
 npm start
 ```
 
-### Run validation and database tests
+The server runs on port `5050`.
+
+Run automated tests:
 
 ```bash
 npm test
 ```
 
-The test script verifies:
-- Successful MongoDB connection.
-- ParkingSlot creation.
-- Invalid ParkingSlot rejection.
-- Reservation creation.
-- Invalid reservation date rejection.
-- Reservation conflict detection.
-- Index creation and verification.
+## Design Decisions and Trade-offs
 
-## 7. Testing Results
+This prototype uses user-provided weather data rather than integrating a live weather API.
 
-The implementation was tested successfully against MongoDB Atlas.
+This keeps the implementation lightweight, avoids external API dependencies and credentials, and makes the recommendation logic deterministic and easy to test.
 
-| Test | Result |
-|---|---|
-| MongoDB connection | Passed |
-| Valid parking slot creation | Passed |
-| Invalid parking slot validation | Passed |
-| Valid reservation creation | Passed |
-| Invalid reservation validation | Passed |
-| Reservation conflict detection | Passed |
-| ParkingSlot index verification | Passed |
-| Reservation index verification | Passed |
+The recommendation engine uses simple rule-based heuristics. These recommendations demonstrate the API workflow but are not a substitute for detailed, location-specific agricultural advice.
 
-The created documents and indexes were also verified using MongoDB Compass.
+## Test Results
 
-## 8. Design Decisions Summary
+Automated tests verify:
 
-- Used separate collections for parking slots and reservations.
-- Used ObjectId references to establish relationships.
-- Implemented Mongoose schema validation and timestamps.
-- Added two compound indexes for common parking and reservation queries.
-- Used overlap detection to identify reservation conflicts.
-- Documented the concurrency limitation of application-level conflict checks.
+1. Valid weather data returns gardening recommendations with HTTP `200`.
+2. Invalid weather data returns validation errors with HTTP `400`.
 
----
-
-**Technologies:** Node.js, MongoDB Atlas, Mongoose, dotenv.
+Both tests passed during development using `npm test`.
