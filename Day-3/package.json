@@ -1,16 +1,22 @@
 {
-  "name": "day-4",
+  "name": "gardencast-api",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-  "start": "node index.js",
-  "test": "node --test"
-},
+    "start": "node index.js",
+    "test": "node --test",
+    "lint": "eslint ."
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0"
   }
 }

@@ -1,4 +1,4 @@
-# Day 3 – MongoDB Schema Design & Indexes
+# Day 2 – MongoDB Schema Design & Indexes
 
 ## Smart Parking Service
 
