@@ -1,4 +1,4 @@
-# Day 6 – Authentication & Authorization
+# Day 5 – Authentication & Authorization
 ## Library Lending API
 
 A Node.js and Express REST API demonstrating JWT-based authentication and role-based authorization for a library lending system.
