@@ -1,0 +1,5 @@
+2026-12-02 11:06:19,725 INFO FleetCare service started on port 8080
+2026-12-02 11:06:47,718 INFO Health check successful
+2026-12-02 11:07:05,240 ERROR Could not bind to port 8080: [Errno 98] Address already in use
+2026-12-02 11:09:53,193 INFO FleetCare service started on port 8080
+2026-12-02 11:10:12,346 INFO Health check successful
