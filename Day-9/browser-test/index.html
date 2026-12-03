@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Library API - CORS Test</title>
+</head>
+<body>
+  <h1>Library API Browser Test</h1>
+  <button id="loadBooks">Load Available Books</button>
+  <pre id="output">Click the button to fetch books.</pre>
+
+  <script>
+    const output = document.getElementById("output");
+
+    document.getElementById("loadBooks").addEventListener("click", async () => {
+      output.textContent = "Loading...";
+
+      try {
+        const loginResponse = await fetch("http://localhost:5051/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "member@library.test",
+            password: "MemberPass!2026"
+          })
+        });
+
+        if (!loginResponse.ok) {
+          throw new Error(`Login failed: HTTP ${loginResponse.status}`);
+        }
+
+        const loginData = await loginResponse.json();
+
+        const booksResponse = await fetch("http://localhost:5051/api/library/books", {
+          headers: {
+            Authorization: `Bearer ${loginData.token}`
+          }
+        });
+
+        if (!booksResponse.ok) {
+          throw new Error(`Books request failed: HTTP ${booksResponse.status}`);
+        }
+
+        const books = await booksResponse.json();
+        output.textContent = JSON.stringify(books, null, 2);
+      } catch (error) {
+        output.textContent = `Request failed: ${error.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
